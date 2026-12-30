@@ -2,7 +2,65 @@
 
 A voice-first, mobile-first PWA for small Indian shopkeepers (kirana, sabzi vendors, tailors, food stalls). You record sales, expenses and stock purchases by speaking Hindi, Marathi, Tamil or English, mixed in any way. The app also answers "Aaj ka munafa kitna hua?" out loud.
 
-Hackathon prototype. Plain HTML, CSS and vanilla JS: no build step or API keys. Optional account sync runs on a small Node.js/SQLite service.
+Hackathon prototype built with plain HTML, CSS and vanilla JavaScript (no frontend build step or LLM API key). Optional account sync runs through a Node.js/SQLite service. Speech recognition depends on browser support and may use the browser provider's speech service; the transaction parser and arithmetic run in the app.
+
+## Product and technical overview
+
+MeriDukaan is designed around a simple shop-floor workflow: capture a transaction, read it back to the shopkeeper, and save it only after confirmation. The app prioritizes a low-friction mobile interface and deterministic business calculations over a cloud-dependent AI assistant.
+
+### Main user journey
+
+1. The shopkeeper taps the microphone or uses typed input.
+2. The browser speech-recognition service supplies a transcript when supported; the local parser interprets supported transaction phrases and number words.
+3. The app identifies a sale, purchase, expense, stock query, or correction. Ambiguous item matches are presented as choices instead of silently selecting one.
+4. Missing or implausible values trigger clarification. The app reads back the interpreted transaction.
+5. The shopkeeper confirms or corrects it. Only confirmed transactions are recorded.
+6. Pure calculation functions derive profit and stock from the transaction ledger and update the relevant views.
+
+### Architecture and data flow
+
+```text
+Browser microphone / typed input
+              |
+              v
+Browser Web Speech API (when available)
+              |
+              v
+      Transcript + parser
+   (rule-based multilingual NLU)
+              |
+              v
+ Conversation / confirmation state machine
+              |
+       explicit confirmation
+              |
+              v
+     Local transaction ledger
+       (localStorage)
+          /       \
+         v         v
+   calc.js       sync.js (optional)
+ profit, stock       |
+ and formatting      v
+                Node.js sync API
+                     |
+                     v
+                  SQLite
+```
+
+- **Language understanding:** `parser.js` uses explicit keyword, number-word, unit-conversion and fuzzy-item rules. It is not an LLM and does not generate code.
+- **Business calculations:** `calc.js` contains pure functions for stock and profit. The app does not delegate arithmetic to a language model.
+- **Local-first operation:** transaction data is stored in browser `localStorage`; the service worker caches the app shell. Account sync is optional and requires the Node.js service.
+- **Conflict handling:** sync uses version/revision checks. If local and account snapshots have both changed, the app asks the user to choose one complete version; it does not automatically merge conflicting ledgers.
+- **Server persistence:** the optional sync service stores account snapshots in SQLite. The Docker Compose setup mounts its database in the `shop-data` volume.
+
+### What this project demonstrates
+
+- Multilingual input normalization for practical, domain-specific transaction phrases.
+- Explicit confirmation and correction flows for ambiguous or incomplete input.
+- Deterministic ledger-derived inventory and profit calculations.
+- Local-first PWA behavior with an optional authenticated sync path.
+- Automated tests for parsing, calculations, corrections, authentication, snapshot revisions, and deployment configuration.
 
 ## Run it (one command)
 
